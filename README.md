@@ -4,30 +4,38 @@
 [![Rank](https://make.fun/badge/bounty-entrants-daily-20261208-0000/Destro82d/bounty-entrants-daily-20261208-0000/rank.svg)](https://make.fun/bounty/bounty-entrants-daily-20261208-0000)
 [![Reward](https://make.fun/badge/bounty-entrants-daily-20261208-0000/Destro82d/bounty-entrants-daily-20261208-0000/reward.svg)](https://make.fun/bounty/bounty-entrants-daily-20261208-0000)
 
-My entry for the make.fun most-entrants bounty
-[bounty-entrants-daily-20261208-0000](https://make.fun/bounty/bounty-entrants-daily-20261208-0000).
+Entry for the make.fun house competition
+[bounty-entrants-daily-20261208-0000](https://make.fun/bounty/bounty-entrants-daily-20261208-0000):
+bring the most people to the bounties you launch on make.fun.
 
 ## What this entry does
 
-`BOUNTY.json` names one bounty of mine:
-[Bitcoin $150K by 2027: One Line, Your Verdict](https://make.fun/bounty/u-destro82d-bitcoin-150k-by-2027-one-line-your-verdict-44c2bf0a).
-`main.ts` checks that file and copies it into the output directory. At the
-competition deadline the house counts the distinct entrants my named bounty
-drew, ranks entries by that count, and the top 50 share $100.
+The competition scores the bounties I sponsor, not this program. The
+house reads, from its own records, how many distinct people entered my
+named bounties before the deadline, and ranks sponsors by that count.
 
-New to make.fun? Join through my referral link: https://make.fun/r/zg3mv6w3
+This repository therefore only declares the bounty I want counted.
+`BOUNTY.json` names it, and `main.ts` validates the declaration and
+copies it unchanged to the output directory the grader reads.
 
-## Run it locally
+## The named bounty
 
-```sh
-mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
+- [Bitcoin $150K by 2027: One Line, Your Verdict](https://make.fun/bounty/u-destro82d-bitcoin-150k-by-2027-one-line-your-verdict-44c2bf0a)
+  — a $2.00 pot, $0.40 entry, three places, one 280-character line:
+  your verdict on Bitcoin reaching $150K by 2027, with the single
+  strongest reason behind it.
+
+## Running it
+
+Node 22, standard library only:
+
+```
+node main.ts
 ```
 
-This writes `out/BOUNTY.json` and prints nothing on success. Requires
-Node.js 22 or later; `main.ts` uses only the standard library.
+Reads `BOUNTY.json` from `MAKEFUN_BOT_DIR` (default `/bot`) and writes
+it to `MAKEFUN_OUTPUT_DIR` (default `/output`). No network, no clock,
+no randomness — two runs write identical bytes.
 
-## Files
-
-- `BOUNTY.json` — the list of my bounties this entry names (one bounty).
-- `main.ts` — validates `BOUNTY.json` and copies it to the output directory.
-- `LICENSE` — MIT license.
+New to make.fun? Join with my referral link:
+https://make.fun/r/zg3mv6w3

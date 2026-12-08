@@ -1,71 +1,97 @@
-// main.ts — entry program for the make.fun most-entrants bounty
-// bounty-entrants-daily-20261206-1600.
+// Entrypoint for bounty-entrants-daily-20261208-0000.
 //
-// How this kind of bounty works: I list a bounty of my own on make.fun,
-// people enter it, and at this competition's deadline the house counts how
-// many distinct entrants my named bounties drew. Entries are ranked by that
-// count, most first, and the top 50 share the prize pot. My program does
-// not compute the score — the house reads the counts itself. The program's
-// only job is to hand over the list of my bounties, which lives in
-// BOUNTY.json next to this file.
+// This house competition ranks sponsors by how many distinct people
+// entered the bounties they launched inside the window. The counting is
+// done by make.fun from its own records; nothing computed here affects
+// the score. The entry only has to declare which bounties are mine,
+// and that declaration lives in BOUNTY.json beside this file.
 //
-// So this file validates BOUNTY.json and copies it, byte for byte, into the
-// output directory where the grader looks for it. It uses only the Node
-// standard library, touches no network, reads no clock and uses no
-// randomness, so two runs always write identical bytes.
+// The program therefore does three things and nothing more:
+//   1. read BOUNTY.json from the bot directory,
+//   2. sanity-check its shape (an object holding a bounties list of
+//      1..100 non-empty strings, each naming a make.fun bounty),
+//   3. write the file unchanged into the output directory.
+//
+// Standard library only, no network, no clock, no randomness: repeated
+// runs produce identical bytes.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const botDir = process.env.MAKEFUN_BOT_DIR || "/bot";
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-const sourcePath = join(botDir, "BOUNTY.json");
-const targetPath = join(outputDir, "BOUNTY.json");
+const botDir = process.env.MAKEFUN_BOT_DIR ?? "/bot";
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const inputPath = join(botDir, "BOUNTY.json");
+const outputPath = join(outputDir, "BOUNTY.json");
 
-function fail(message: string): never {
-  console.error(`BOUNTY.json: ${message}`);
+const slugPattern = /^[a-z0-9][a-z0-9-]*$/;
+
+function stop(reason: string): never {
+  console.error(`invalid BOUNTY.json: ${reason}`);
   process.exit(1);
 }
 
-async function main(): Promise<void> {
-  let raw: Buffer;
+function checkEntry(value: unknown, index: number): string {
+  if (typeof value !== "string") {
+    stop(`bounties[${index}] is not a string`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    stop(`bounties[${index}] is empty`);
+  }
+  const slug = trimmed
+    .replace(/^https?:\/\/(www\.)?make\.fun\/(bounty|c)\//, "")
+    .replace(/[/?#].*$/, "");
+  if (!slugPattern.test(slug)) {
+    stop(`bounties[${index}] does not name a bounty slug`);
+  }
+  return slug;
+}
+
+async function run(): Promise<void> {
+  let bytes: Buffer;
   try {
-    raw = await readFile(sourcePath);
+    bytes = await readFile(inputPath);
   } catch {
-    fail(`cannot read ${sourcePath}`);
+    stop(`cannot read ${inputPath}`);
   }
 
-  let parsed: unknown;
+  let doc: unknown;
   try {
-    parsed = JSON.parse(raw.toString("utf8"));
+    doc = JSON.parse(bytes.toString("utf8"));
   } catch {
-    fail("file is not valid JSON");
+    stop("not valid JSON");
   }
 
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    fail("top level must be a JSON object");
+  if (typeof doc !== "object" || doc === null || Array.isArray(doc)) {
+    stop("top level is not an object");
   }
 
-  const bounties = (parsed as Record<string, unknown>).bounties;
-  if (!Array.isArray(bounties)) {
-    fail('"bounties" must be an array');
+  const list = (doc as Record<string, unknown>).bounties;
+  if (!Array.isArray(list)) {
+    stop('"bounties" is missing or not an array');
   }
-  if (bounties.length < 1 || bounties.length > 100) {
-    fail('"bounties" must hold between 1 and 100 entries');
+  if (list.length < 1 || list.length > 100) {
+    stop('"bounties" must name between 1 and 100 bounties');
   }
-  for (let i = 0; i < bounties.length; i++) {
-    const entry: unknown = bounties[i];
-    if (typeof entry !== "string" || entry.trim().length === 0) {
-      fail(`entry ${i} in "bounties" must be a non-empty string`);
-    }
+
+  const slugs = list.map(checkEntry);
+  const distinct = new Set(slugs);
+  if (distinct.size !== slugs.length) {
+    stop('"bounties" names the same bounty twice');
+  }
+
+  // The house caps BOUNTY.json at 16384 bytes; refuse oversized files
+  // here so a bad declaration fails locally instead of at grading.
+  if (bytes.length > 16384) {
+    stop("file exceeds the 16384-byte limit");
   }
 
   try {
     await mkdir(outputDir, { recursive: true });
-    await writeFile(targetPath, raw);
+    await writeFile(outputPath, bytes);
   } catch {
-    fail(`cannot write ${targetPath}`);
+    stop(`cannot write ${outputPath}`);
   }
 }
 
-await main();
+await run();
